@@ -1,0 +1,142 @@
+{% extends "admin/base.html" %}
+{% load i18n %}
+
+{% block title %}{{ site_title|default:_('ERP Dashboard') }}{% endblock %}
+
+{% block branding %}
+  {% include "unfold/helpers/site_branding.html" %}
+{% endblock %}
+
+{% block content %}
+<div class="mb-6">
+  <h1 class="text-2xl font-semibold text-gray-900 dark:text-gray-100 mb-1">Business Overview</h1>
+  <p class="text-sm text-gray-500 dark:text-gray-400">Live snapshot of sales, inventory, and finances.</p>
+</div>
+
+<!-- KPI CARDS -->
+<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+  <div class="rounded-lg border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 shadow-sm">
+    <p class="text-xs uppercase tracking-wide text-gray-400">Total Sales</p>
+    <p class="text-2xl font-semibold text-gray-900 dark:text-gray-100 mt-1">{{ kpis.total_sales|floatformat:2 }}</p>
+    <p class="text-xs text-green-600 mt-1">This month: {{ kpis.sales_this_month|floatformat:2 }}</p>
+  </div>
+  <div class="rounded-lg border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 shadow-sm">
+    <p class="text-xs uppercase tracking-wide text-gray-400">Net Profit</p>
+    <p class="text-2xl font-semibold text-gray-900 dark:text-gray-100 mt-1">{{ kpis.net_profit|floatformat:2 }}</p>
+    <p class="text-xs text-gray-400 mt-1">Income + Sales - Expenses</p>
+  </div>
+  <div class="rounded-lg border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 shadow-sm">
+    <p class="text-xs uppercase tracking-wide text-gray-400">Outstanding Invoices</p>
+    <p class="text-2xl font-semibold text-red-600 mt-1">{{ kpis.outstanding_invoices|floatformat:2 }}</p>
+    <p class="text-xs text-gray-400 mt-1">Unpaid / partially paid</p>
+  </div>
+  <div class="rounded-lg border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 shadow-sm">
+    <p class="text-xs uppercase tracking-wide text-gray-400">Customers / Products</p>
+    <p class="text-2xl font-semibold text-gray-900 dark:text-gray-100 mt-1">{{ kpis.total_customers }} / {{ kpis.total_products }}</p>
+    <p class="text-xs text-gray-400 mt-1">Open POs: {{ kpis.open_purchase_orders }} · Pending SOs: {{ kpis.pending_sales_orders }}</p>
+  </div>
+</div>
+
+<!-- CHARTS -->
+<div class="grid grid-cols-1 lg:grid-cols-3 gap-4 mb-8">
+  <div class="lg:col-span-2 rounded-lg border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 shadow-sm">
+    <h2 class="text-sm font-semibold text-gray-700 dark:text-gray-200 mb-3">Sales — Last 30 Days</h2>
+    <canvas id="salesChart" height="110"></canvas>
+  </div>
+  <div class="rounded-lg border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 shadow-sm">
+    <h2 class="text-sm font-semibold text-gray-700 dark:text-gray-200 mb-3">Order Status</h2>
+    <canvas id="orderStatusChart" height="180"></canvas>
+  </div>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-8">
+  <div class="rounded-lg border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 shadow-sm">
+    <h2 class="text-sm font-semibold text-gray-700 dark:text-gray-200 mb-3">Top Selling Products</h2>
+    <canvas id="topProductsChart" height="140"></canvas>
+  </div>
+  <div class="rounded-lg border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-4 shadow-sm">
+    <h2 class="text-sm font-semibold text-gray-700 dark:text-gray-200 mb-3">Expense Breakdown</h2>
+    <canvas id="expenseChart" height="140"></canvas>
+  </div>
+</div>
+
+{% if kpis.low_stock_products %}
+<div class="rounded-lg border border-yellow-300 dark:border-yellow-700 bg-yellow-50 dark:bg-yellow-950/30 p-4 mb-8">
+  <h2 class="text-sm font-semibold text-yellow-800 dark:text-yellow-300 mb-2">⚠ Low Stock Alert</h2>
+  <ul class="text-sm text-yellow-800 dark:text-yellow-300 list-disc list-inside">
+    {% for p in kpis.low_stock_products %}
+      <li>{{ p.name }} — {{ p.total_stock }} left (reorder at {{ p.reorder_level }})</li>
+    {% endfor %}
+  </ul>
+</div>
+{% endif %}
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4"></script>
+<script>
+(function() {
+  const salesData = {{ sales_chart_json|safe }};
+  const topProducts = {{ top_products_json|safe }};
+  const expenseData = {{ expense_breakdown_json|safe }};
+  const orderStatus = {{ order_status_json|safe }};
+  const gridColor = "rgba(148,163,184,0.15)";
+  const textColor = document.documentElement.classList.contains("dark") ? "#cbd5e1" : "#475569";
+
+  new Chart(document.getElementById('salesChart'), {
+    type: 'line',
+    data: {
+      labels: salesData.labels,
+      datasets: [{
+        label: 'Sales Total',
+        data: salesData.totals,
+        borderColor: '#6366f1',
+        backgroundColor: 'rgba(99,102,241,0.15)',
+        fill: true,
+        tension: 0.35,
+        pointRadius: 0,
+      }]
+    },
+    options: {
+      responsive: true,
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color: textColor, maxTicksLimit: 8 }, grid: { color: gridColor } },
+        y: { ticks: { color: textColor }, grid: { color: gridColor } },
+      }
+    }
+  });
+
+  new Chart(document.getElementById('orderStatusChart'), {
+    type: 'doughnut',
+    data: {
+      labels: orderStatus.labels,
+      datasets: [{ data: orderStatus.values, backgroundColor: ['#6366f1','#22c55e','#f59e0b','#ef4444','#06b6d4'] }]
+    },
+    options: { plugins: { legend: { position: 'bottom', labels: { color: textColor } } } }
+  });
+
+  new Chart(document.getElementById('topProductsChart'), {
+    type: 'bar',
+    data: {
+      labels: topProducts.labels,
+      datasets: [{ label: 'Units Sold', data: topProducts.values, backgroundColor: '#22c55e' }]
+    },
+    options: {
+      plugins: { legend: { display: false } },
+      scales: {
+        x: { ticks: { color: textColor }, grid: { display: false } },
+        y: { ticks: { color: textColor }, grid: { color: gridColor } },
+      }
+    }
+  });
+
+  new Chart(document.getElementById('expenseChart'), {
+    type: 'pie',
+    data: {
+      labels: expenseData.labels,
+      datasets: [{ data: expenseData.values, backgroundColor: ['#ef4444','#f59e0b','#6366f1','#06b6d4','#22c55e','#a855f7'] }]
+    },
+    options: { plugins: { legend: { position: 'bottom', labels: { color: textColor } } } }
+  });
+})();
+</script>
+{% endblock %}

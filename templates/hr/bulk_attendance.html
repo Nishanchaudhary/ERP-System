@@ -1,0 +1,118 @@
+{% extends "admin/base_site.html" %}
+{% load i18n static %}
+
+{% block breadcrumbs %}
+<div class="px-4 lg:px-8 mb-4">
+    <a href="{% url 'admin:index' %}" class="text-sm text-primary-600 hover:underline">{% translate "Home" %}</a>
+    &rsaquo;
+    <a href="{% url 'admin:hr_attendance_changelist' %}" class="text-sm text-primary-600 hover:underline">{% translate "Attendance" %}</a>
+    &rsaquo;
+    <span class="text-sm text-gray-500">{% translate "Bulk Attendance" %}</span>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="px-4 lg:px-8">
+
+    {% if messages %}
+        {% for message in messages %}
+            <div class="mb-4 rounded-default border border-green-300 bg-green-50 dark:bg-green-950/30 dark:border-green-700 px-4 py-3 text-sm text-green-800 dark:text-green-300">
+                {{ message }}
+            </div>
+        {% endfor %}
+    {% endif %}
+
+    <div class="mb-6">
+        <h1 class="text-xl font-semibold text-gray-900 dark:text-gray-100 mb-1">{% translate "Bulk Attendance" %}</h1>
+        <p class="text-sm text-gray-500 dark:text-gray-400">
+            Tick an employee to mark them <b>Present</b> for the selected date. Leave unticked for <b>Absent</b>.
+        </p>
+    </div>
+
+    <form method="get" class="mb-6 flex flex-wrap items-end gap-3">
+        <div>
+            <label class="block text-xs font-medium text-gray-500 mb-1" for="date-picker">{% translate "Date" %}</label>
+            <input type="date" id="date-picker" name="date" value="{{ selected_date|date:'Y-m-d' }}"
+                   class="rounded-default border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-2 text-sm">
+        </div>
+        <button type="submit"
+                class="rounded-default border border-gray-300 dark:border-gray-700 px-3 py-2 text-sm font-medium hover:bg-gray-50 dark:hover:bg-gray-800">
+            {% translate "Load date" %}
+        </button>
+    </form>
+
+    <form method="post">
+        {% csrf_token %}
+        <input type="hidden" name="date" value="{{ selected_date|date:'Y-m-d' }}">
+
+        <div class="mb-3 flex gap-3">
+            <button type="button" onclick="setAllAttendance(true)"
+                    class="text-xs font-medium text-primary-600 hover:underline">{% translate "Select all (all present)" %}</button>
+            <span class="text-gray-300">|</span>
+            <button type="button" onclick="setAllAttendance(false)"
+                    class="text-xs font-medium text-primary-600 hover:underline">{% translate "Clear all (all absent)" %}</button>
+        </div>
+
+        <div class="overflow-hidden rounded-default border border-gray-200 dark:border-gray-800">
+            <table class="w-full text-sm">
+                <thead class="bg-gray-50 dark:bg-gray-900">
+                    <tr class="text-left text-xs uppercase tracking-wide text-gray-500">
+                        <th class="px-4 py-3 w-16">{% translate "Present" %}</th>
+                        <th class="px-4 py-3">{% translate "Employee ID" %}</th>
+                        <th class="px-4 py-3">{% translate "Name" %}</th>
+                        <th class="px-4 py-3">{% translate "Department" %}</th>
+                        <th class="px-4 py-3">{% translate "Designation" %}</th>
+                    </tr>
+                </thead>
+                <tbody class="divide-y divide-gray-100 dark:divide-gray-800">
+                    {% for row in rows %}
+                    <tr class="bg-white dark:bg-gray-950">
+                        <td class="px-4 py-3">
+                            <input type="checkbox" name="present" value="{{ row.employee.pk }}"
+                                   class="attendance-checkbox h-4 w-4 rounded border-gray-300 text-primary-600 focus:ring-primary-500"
+                                   {% if row.is_present %}checked{% endif %}>
+                            <span class="ml-1 present-indicator">{% if row.is_present %}✅{% endif %}</span>
+                        </td>
+                        <td class="px-4 py-3 text-gray-500">{{ row.employee.employee_id }}</td>
+                        <td class="px-4 py-3 font-medium text-gray-900 dark:text-gray-100">{{ row.employee.full_name }}</td>
+                        <td class="px-4 py-3 text-gray-500">{{ row.employee.department|default:"-" }}</td>
+                        <td class="px-4 py-3 text-gray-500">{{ row.employee.designation|default:"-" }}</td>
+                    </tr>
+                    {% empty %}
+                    <tr>
+                        <td colspan="5" class="px-4 py-6 text-center text-gray-500">
+                            {% translate "No active employees found." %}
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+
+        <div class="mt-6">
+            <button type="submit"
+                    class="rounded-default bg-primary-600 hover:bg-primary-700 text-white px-4 py-2 text-sm font-medium transition-colors">
+                {% translate "Save Attendance" %}
+            </button>
+            <a href="{% url 'admin:hr_attendance_changelist' %}"
+               class="ml-2 text-sm text-gray-500 hover:underline">{% translate "Cancel" %}</a>
+        </div>
+    </form>
+</div>
+
+<script>
+    function setAllAttendance(checked) {
+        document.querySelectorAll('.attendance-checkbox').forEach(function (cb) {
+            cb.checked = checked;
+            const indicator = cb.parentElement.querySelector('.present-indicator');
+            if (indicator) indicator.textContent = checked ? '✅' : '';
+        });
+    }
+    document.addEventListener('change', function (e) {
+        if (e.target.classList && e.target.classList.contains('attendance-checkbox')) {
+            const indicator = e.target.parentElement.querySelector('.present-indicator');
+            if (indicator) indicator.textContent = e.target.checked ? '✅' : '';
+        }
+    });
+</script>
+{% endblock %}
